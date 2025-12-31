@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026新年快乐 - 烟花倒计时</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .chinese-font {
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+
+        .countdown-item {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 1rem;
+            min-width: 80px;
+            padding: 1rem;
+        }
+
+        .happy-new-year {
+            font-size: 5rem;
+            background: linear-gradient(to bottom, #ffd700, #ff8c00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        #interaction-hint {
+            position: absolute;
+            bottom: 2rem;
+            opacity: 0.6;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="fireworksCanvas"></canvas>
+
+    <div id="ui-layer">
+        <h2 id="status-text" class="text-2xl mb-4 font-light tracking-widest text-yellow-500">距离2026年还有</h2>
+        
+        <div id="countdown-container" class="flex gap-4 md:gap-8 mb-8">
+            <div class="countdown-item flex flex-col items-center">
+                <span id="days" class="text-4xl md:text-6xl font-bold">00</span>
+                <span class="text-xs mt-2 uppercase">天</span>
+            </div>
+            <div class="countdown-item flex flex-col items-center">
+                <span id="hours" class="text-4xl md:text-6xl font-bold">00</span>
+                <span class="text-xs mt-2 uppercase">时</span>
+            </div>
+            <div class="countdown-item flex flex-col items-center">
+                <span id="minutes" class="text-4xl md:text-6xl font-bold">00</span>
+                <span class="text-xs mt-2 uppercase">分</span>
+            </div>
+            <div class="countdown-item flex flex-col items-center">
+                <span id="seconds" class="text-4xl md:text-6xl font-bold">00</span>
+                <span class="text-xs mt-2 uppercase">秒</span>
+            </div>
+        </div>
+
+        <div id="celebration-text" class="hidden text-center">
+            <h1 class="happy-new-year chinese-font mb-4">2026 新年快乐</h1>
+            <p class="text-xl text-yellow-200 tracking-widest">岁末将至，敬颂冬绥，平安喜乐，万事胜意</p>
+        </div>
+
+        <div id="interaction-hint">点击屏幕任意位置燃放烟花</div>
+    </div>
+
+    <script>
+        /**
+         * 烟花逻辑类
+         */
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor(x, y, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocity = velocity;
+                this.alpha = 1;
+                this.friction = 0.95;
+                this.gravity = 0.15;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+                this.velocity.y += this.gravity;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.01;
+            }
+        }
+
+        let particles = [];
+
+        function createFirework(x, y) {
+            const particleCount = 100;
+            const angleStep = (Math.PI * 2) / particleCount;
+            const hue = Math.random() * 360;
+            const color = `hsl(${hue}, 100%, 60%)`;
+
+            for (let i = 0; i < particleCount; i++) {
+                const velocity = {
+                    x: Math.cos(angleStep * i) * (Math.random() * 8 + 2),
+                    y: Math.sin(angleStep * i) * (Math.random() * 8 + 2)
+                };
+                particles.push(new Particle(x, y, color, velocity));
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            // 渐隐效果，形成拖尾
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            particles.forEach((particle, index) => {
+                if (particle.alpha > 0) {
+                    particle.update();
+                    particle.draw();
+                } else {
+                    particles.splice(index, 1);
+                }
+            });
+
+            // 自动燃放烟花
+            if (Math.random() < 0.03) {
+                createFirework(Math.random() * width, Math.random() * height * 0.7);
+            }
+        }
+
+        // 交互逻辑
+        window.addEventListener('click', (e) => {
+            createFirework(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            createFirework(e.touches[0].clientX, e.touches[0].clientY);
+        });
+
+        /**
+         * 倒计时逻辑
+         */
+        const targetDate = new Date('2026-01-01T00:00:00+08:00').getTime();
+
+        function updateCountdown() {
+            // 获取当前时间，并转换为毫秒
+            const now = Date.now();
+            const diff = targetDate - now;
+
+            if (diff <= 0) {
+                // 进入2026年
+                document.getElementById('status-text').classList.add('hidden');
+                document.getElementById('countdown-container').classList.add('hidden');
+                document.getElementById('celebration-text').classList.remove('hidden');
+                document.title = "2026新年快乐！";
+                return;
+            }
+
+            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((diff % (1000 * 60)) / 1000);
+
+            document.getElementById('days').innerText = String(d).padStart(2, '0');
+            document.getElementById('hours').innerText = String(h).padStart(2, '0');
+            document.getElementById('minutes').innerText = String(m).padStart(2, '0');
+            document.getElementById('seconds').innerText = String(s).padStart(2, '0');
+        }
+
+        // 启动
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+        animate();
+    </script>
+</body>
+</html>
